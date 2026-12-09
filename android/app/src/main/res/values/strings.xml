@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">מעבדה</string>
+    <string name="stop">עצור</string>
+    <string name="n_link_channel">חיבור למק</string>
+    <string name="n_link_title">מעבדה מחוברת למק</string>
+    <string name="n_link_body">המק יכול לשלוח עדכוני מצב. רק קריאה.</string>
+    <string name="n_link_last">עדכון אחרון %1$s</string>
+    <string name="n_paired_title">מעבדה צומדה</string>
+    <string name="n_paired_body">%1$s מחובר עכשיו. אפשר לנתק במסך חיבור.</string>
+    <string name="n_runway_title">נשאר פחות מ־6 שעות</string>
+    <string name="n_runway_body">בקצב הנוכחי נשארו %1$s לכל החשבונות יחד.</string>
+    <string name="n_bad_title">התראה מהמעבדה</string>
+</resources>

@@ -1,0 +1,8 @@
+keystore/
+out/
+.gradle/
+local.properties
+*.jks
+*.keystore
+*.p12
+.kotlin/

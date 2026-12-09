@@ -1,0 +1,76 @@
+name: build
+
+# Builds the APK on GitHub, never on the Mac (Tami AC90C68E, 2026-12-09). Separate from test.yml.
+# Every main build replaces the file on the rolling "latest" release; the Mac side picks it up from there
+# and sends it to Tami. One fixed signing key (repo secrets), so each APK installs over the previous one.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Version code (always rising)
+        run: |
+          VC=$(( ( $(date -u +%s) - 1796774400 ) / 60 + 1 ))
+          echo "LABAPP_VERSION_CODE=$VC" >> "$GITHUB_ENV"
+          echo "versionCode $VC"
+
+      - name: Restore fixed signing key
+        env:
+          KS_B64: ${{ secrets.LABAPP_KEYSTORE_B64 }}
+        run: |
+          test -n "$KS_B64" || { echo "missing LABAPP_KEYSTORE_B64 secret"; exit 1; }
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/labapp.p12"
+          echo "LABAPP_KEYSTORE_PATH=$RUNNER_TEMP/labapp.p12" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        env:
+          LABAPP_KEYSTORE_PASSWORD: ${{ secrets.LABAPP_KEYSTORE_PASSWORD }}
+          LABAPP_KEY_ALIAS: labapp
+          LABAPP_KEY_PASSWORD: ${{ secrets.LABAPP_KEYSTORE_PASSWORD }}
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Collect APK
+        run: |
+          cp app/build/outputs/apk/debug/*.apk ../labapp.apk
+          cd ..
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          sha256sum labapp.apk | tee labapp.apk.sha256
+          "$BT/apksigner" verify --print-certs labapp.apk | grep -i 'SHA-256'
+          "$BT/aapt2" dump badging labapp.apk | grep -E '^package:'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: labapp
+          path: |
+            labapp.apk
+            labapp.apk.sha256
+
+      - name: Publish rolling release
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VC=$LABAPP_VERSION_CODE
+          gh release create latest labapp.apk labapp.apk.sha256 --prerelease --target "$GITHUB_SHA" \
+              --title "Lab app 0.${VC}" --notes "build" \
+            || gh release upload latest labapp.apk labapp.apk.sha256 --clobber
+          gh release edit latest --title "Lab app 0.${VC} (vc ${VC})" \
+            --notes "Build ${GITHUB_SHA::7} · versionCode ${VC} · run ${GITHUB_RUN_ID} · $(date -u '+%Y-%m-%d %H:%M UTC')"

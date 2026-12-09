@@ -1,0 +1,49 @@
+name: test
+
+# Tests run on their own, separate from the build (Tami AC90C68E, 2026-12-09).
+# A red test never blocks the APK: the build workflow ships anyway and its notes say which tests failed.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  feeder:
+    name: Mac feeder (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Snapshot from the synthetic fixture
+        run: python3 feeder/tests/test_snapshot.py
+
+  app:
+    name: Android unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: JVM unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Upload JUnit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit
+          path: android/app/build/test-results/**/*.xml
+          if-no-files-found: warn
+          retention-days: 14
